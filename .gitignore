@@ -1,0 +1,12 @@
+# Objetos de compilación (se regeneran con build.sh)
+obj/
+
+# Notas personales
+GUIA_PORTFOLIO.md
+*.zip
+
+# Sistema y editor
+.vscode/
+.DS_Store
+Thumbs.db
+desktop.ini

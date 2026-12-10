@@ -1,0 +1,6 @@
+# Saltos de línea de Linux en el repositorio, aunque se edite en Windows
+* text=auto eol=lf
+*.sh text eol=lf
+*.wasm binary
+*.png binary
+*.jpg binary

@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mando holograma · simulador</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <main class="escena">
+    <div class="mando">
+
+      <div class="metacrilato">
+        <div class="pantalla">
+          <canvas id="oled" width="128" height="128"></canvas>
+        </div>
+        <div class="brillo"></div>
+      </div>
+
+      <div class="caja">
+        <div class="teclas">
+          <button class="tecla" data-pin="prev" title="Anterior (tecla 1)">⏮</button>
+          <button class="tecla" data-pin="play" title="Play/Pausa (tecla 2)">⏯</button>
+          <button class="tecla" data-pin="next" title="Siguiente (tecla 3)">⏭</button>
+        </div>
+        <div class="encoder" id="encoder" title="Gira: rueda o ← →  ·  Pulsa: clic o Enter (mantén para pulsación larga)">
+          <div class="pomo" id="pomo"></div>
+        </div>
+        <div class="led" id="led"></div>
+      </div>
+
+    </div>
+
+    <p class="ayuda">
+      <b>Rueda / ← →</b> girar · <b>Clic en el pomo / Enter</b> pulsar · <b>Mantener</b> volver atrás ·
+      <b>1 2 3</b> teclas
+    </p>
+  </main>
+
+  <script src="mando.js"></script>
+</body>
+</html>

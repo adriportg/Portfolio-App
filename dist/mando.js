@@ -1,0 +1,212 @@
+// mando.js - Carga el firmware (mando.wasm) y hace de hardware alrededor:
+// mueve los pines al usar ratón, teclado o pantalla táctil y pinta la OLED en el canvas.
+
+const PIN = { prev: 39, play: 34, next: 37, clk: 18, dt: 36, sw: 40, led: 15 };   // igual que config.h
+
+const canvas = document.getElementById('oled');
+const ctx = canvas.getContext('2d');
+const imagen = ctx.createImageData(128, 128);
+const COLOR = [102, 255, 255];
+
+let wasm = null;
+let memoria = null;
+let simMs = 0;
+
+const wasi = {
+  fd_write(fd, iovs, n, pEscritos) { // printf() del firmware
+    const dv = new DataView(memoria.buffer);
+    let texto = '', total = 0;
+    for (let i = 0; i < n; i++) {
+      const p = dv.getUint32(iovs + i * 8, true), len = dv.getUint32(iovs + i * 8 + 4, true);
+      texto += new TextDecoder().decode(new Uint8Array(memoria.buffer, p, len));
+      total += len;
+    }
+    console.log('[firmware]', texto);
+    dv.setUint32(pEscritos, total, true);
+    return 0;
+  },
+  fd_close() { return 0; },
+  fd_seek() { return 70; },
+};
+
+// Funciones de JS que llama el firmware
+const env = {
+  js_proyecto(i) { abrirPanelProyecto(i); },
+};
+
+async function arrancar() {
+  const { instance } = await WebAssembly.instantiateStreaming(
+    fetch('mando.wasm'), { env, wasi_snapshot_preview1: wasi });
+  wasm = instance.exports;
+  memoria = wasm.memory;
+  wasm._initialize();
+  wasm.web_tiempo(0);
+  wasm.web_setup();
+  requestAnimationFrame(bucle);
+}
+
+// ---------- Bucle ----------
+
+// loop() se ejecuta una vez por milisegundo simulado (como con delay(1) en el ESP32)
+// y la pantalla se dibuja una vez por fotograma del navegador.
+const colaPines = [];   // cambios de pin pendientes: { t, pin, nivel }, ordenados por t
+let ultimoReal = performance.now();
+
+function bucle(ahora) {
+  const pasos = Math.min(100, Math.round(ahora - ultimoReal));
+  ultimoReal += pasos;
+  if ((ahora - ultimoReal) > 100) {
+    ultimoReal = ahora;   // pestaña en segundo plano: se descarta el tiempo perdido
+  }
+
+  for (let i = 0; i < pasos; i++) {
+    simMs++;
+    wasm.web_tiempo(simMs);
+    while (colaPines.length && colaPines[0].t <= simMs) {
+      const e = colaPines.shift();
+      wasm.web_pin(e.pin, e.nivel);
+    }
+    wasm.web_loop();
+  }
+
+  wasm.web_fotograma();
+  pintarOled();
+  document.getElementById('led').classList.toggle('on', wasm.web_salida(PIN.led) === 1);
+  requestAnimationFrame(bucle);
+}
+
+// ---------- Pantalla ----------
+
+// El buffer de U8g2 son 16 franjas de 128 bytes; cada byte es una columna de 8 píxeles
+// (bit 0 arriba). El firmware lo espeja para el holograma, así que aquí se deshace (127 - x).
+function pintarOled() {
+  const buf = new Uint8Array(memoria.buffer, wasm.web_pantalla(), 2048);
+  const px = imagen.data;
+  for (let fila = 0; fila < 16; fila++) {
+    for (let x = 0; x < 128; x++) {
+      const byte = buf[fila * 128 + x];
+      for (let bit = 0; bit < 8; bit++) {
+        const encendido = (byte >> bit) & 1;
+        const y = fila * 8 + bit;
+        const i = (y * 128 + (127 - x)) * 4;
+        px[i] = encendido ? COLOR[0] : 0;
+        px[i + 1] = encendido ? COLOR[1] : 0;
+        px[i + 2] = encendido ? COLOR[2] : 0;
+        px[i + 3] = 255;
+      }
+    }
+  }
+  ctx.putImageData(imagen, 0, 0);
+}
+
+// ---------- Entradas ----------
+
+const HOLD_MIN = 60;   // ms mínimos pulsado para pasar el antirrebote del firmware
+const tPulsado = {};
+
+function pulsar(nombre) {
+  if (tPulsado[nombre] !== undefined) return;
+  tPulsado[nombre] = simMs;
+  encolarPin(simMs, PIN[nombre], 0);   // INPUT_PULLUP: pulsado = LOW
+  marcarVisual(nombre, true);
+}
+
+function soltar(nombre) {
+  if (tPulsado[nombre] === undefined) return;
+  const t = Math.max(simMs, tPulsado[nombre] + HOLD_MIN);
+  delete tPulsado[nombre];
+  encolarPin(t, PIN[nombre], 1);
+  setTimeout(() => marcarVisual(nombre, false), Math.max(0, t - simMs));
+}
+
+function encolarPin(t, pin, nivel) {
+  colaPines.push({ t, pin, nivel });
+  colaPines.sort((a, b) => a.t - b.t);
+}
+
+// Un clic del encoder son 4 cambios en cuadratura, igual que el encoder real
+let tEncoder = 0, anguloPomo = 0;
+function girar(sentido) {
+  let t = Math.max(simMs, tEncoder) + 1;
+  const secuencia = sentido > 0
+    ? [[PIN.clk, 0], [PIN.dt, 0], [PIN.clk, 1], [PIN.dt, 1]]
+    : [[PIN.dt, 0], [PIN.clk, 0], [PIN.dt, 1], [PIN.clk, 1]];
+  for (const [pin, nivel] of secuencia) { encolarPin(t, pin, nivel); t += 2; }
+  tEncoder = t;
+  anguloPomo += sentido * 18;
+  document.getElementById('pomo').style.transform = `rotate(${anguloPomo}deg)`;
+}
+
+function marcarVisual(nombre, on) {
+  const el = nombre === 'sw'
+    ? document.getElementById('encoder')
+    : document.querySelector(`.tecla[data-pin="${nombre}"]`);
+  if (el) el.classList.toggle('pulsada', on);
+}
+
+// Teclado
+const TECLAS = { '1': 'prev', '2': 'play', '3': 'next', 'Enter': 'sw', ' ': 'sw' };
+addEventListener('keydown', (e) => {
+  if (e.repeat) return;
+  if (TECLAS[e.key]) { pulsar(TECLAS[e.key]); e.preventDefault(); }
+  if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { girar(+1); e.preventDefault(); }
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { girar(-1); e.preventDefault(); }
+});
+addEventListener('keyup', (e) => { if (TECLAS[e.key]) soltar(TECLAS[e.key]); });
+
+// Rueda del ratón
+let acumRueda = 0;
+addEventListener('wheel', (e) => {
+  e.preventDefault();
+  acumRueda += e.deltaY;
+  while (acumRueda >= 60) { girar(+1); acumRueda -= 60; }
+  while (acumRueda <= -60) { girar(-1); acumRueda += 60; }
+}, { passive: false });
+
+// Teclas en pantalla (ratón y táctil)
+document.querySelectorAll('.tecla').forEach((b) => {
+  b.addEventListener('pointerdown', (e) => { b.setPointerCapture(e.pointerId); pulsar(b.dataset.pin); });
+  b.addEventListener('pointerup', () => soltar(b.dataset.pin));
+  b.addEventListener('pointercancel', () => soltar(b.dataset.pin));
+});
+
+// Pomo: clic = pulsar, arrastrar en círculo = girar
+// (pendiente: máquina de estados para que girar no cuente como pulsación)
+const encoder = document.getElementById('encoder');
+let arrastre = null;
+encoder.addEventListener('pointerdown', (e) => {
+  encoder.setPointerCapture(e.pointerId);
+  arrastre = { ang: anguloRaton(e), movido: false };
+  pulsar('sw');
+});
+encoder.addEventListener('pointermove', (e) => {
+  if (!arrastre) return;
+  let d = anguloRaton(e) - arrastre.ang;
+  if (d > 180) d -= 360;
+  if (d < -180) d += 360;
+  if (Math.abs(d) >= 20) {
+    if (!arrastre.movido) {
+      arrastre.movido = true;
+      delete tPulsado.sw;
+      colaPines.splice(0, colaPines.length, ...colaPines.filter((c) => c.pin !== PIN.sw));
+      encolarPin(simMs, PIN.sw, 1);
+      marcarVisual('sw', false);
+    }
+    girar(Math.sign(d));
+    arrastre.ang += Math.sign(d) * 20;
+  }
+});
+encoder.addEventListener('pointerup', () => { if (arrastre && !arrastre.movido) soltar('sw'); arrastre = null; });
+
+function anguloRaton(e) {
+  const r = encoder.getBoundingClientRect();
+  return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) * 180 / Math.PI;
+}
+
+// ---------- Portfolio ----------
+
+function abrirPanelProyecto(i) {
+  console.log('Abrir fotos del proyecto', i);
+}
+
+arrancar();
