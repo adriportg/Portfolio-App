@@ -45,18 +45,16 @@ async function arrancar() {
   requestAnimationFrame(bucle);
 }
 
-// ---------- Bucle ----------
-
 // loop() se ejecuta una vez por milisegundo simulado (como con delay(1) en el ESP32)
 // y la pantalla se dibuja una vez por fotograma del navegador.
-const colaPines = [];   // cambios de pin pendientes: { t, pin, nivel }, ordenados por t
+const colaPines = [];
 let ultimoReal = performance.now();
 
 function bucle(ahora) {
   const pasos = Math.min(100, Math.round(ahora - ultimoReal));
   ultimoReal += pasos;
   if ((ahora - ultimoReal) > 100) {
-    ultimoReal = ahora;   // pestaña en segundo plano: se descarta el tiempo perdido
+    ultimoReal = ahora;   // en segundo plano se descarta el tiempo perdido
   }
 
   for (let i = 0; i < pasos; i++) {
@@ -74,8 +72,6 @@ function bucle(ahora) {
   document.getElementById('led').classList.toggle('on', wasm.web_salida(PIN.led) === 1);
   requestAnimationFrame(bucle);
 }
-
-// ---------- Pantalla ----------
 
 // El buffer de U8g2 son 16 franjas de 128 bytes; cada byte es una columna de 8 píxeles
 // (bit 0 arriba). El firmware lo espeja para el holograma, así que aquí se deshace (127 - x).
@@ -98,8 +94,6 @@ function pintarOled() {
   }
   ctx.putImageData(imagen, 0, 0);
 }
-
-// ---------- Entradas ----------
 
 const HOLD_MIN = 60;   // ms mínimos pulsado para pasar el antirrebote del firmware
 const tPulsado = {};
@@ -171,39 +165,57 @@ document.querySelectorAll('.tecla').forEach((b) => {
 });
 
 // Pomo: clic = pulsar, arrastrar en círculo = girar
-// (pendiente: máquina de estados para que girar no cuente como pulsación)
 const encoder = document.getElementById('encoder');
-let arrastre = null;
+let estadoPomo = 'REPOSO';
+let angPomo = 0;
+let temporizador = null;
+
+// Estado DUDANDO para que girar no cuente como pulsación
 encoder.addEventListener('pointerdown', (e) => {
   encoder.setPointerCapture(e.pointerId);
-  arrastre = { ang: anguloRaton(e), movido: false };
-  pulsar('sw');
+  estadoPomo = 'DUDANDO';
+  angPomo = anguloRaton(e);
+  temporizador = setTimeout(() => {
+    if (estadoPomo === 'DUDANDO') {
+      estadoPomo = 'MANTENIENDO';
+      pulsar('sw');
+    }
+  }, 300);
 });
+
 encoder.addEventListener('pointermove', (e) => {
-  if (!arrastre) return;
-  let d = anguloRaton(e) - arrastre.ang;
+  let d = anguloRaton(e) - angPomo;
   if (d > 180) d -= 360;
   if (d < -180) d += 360;
   if (Math.abs(d) >= 20) {
-    if (!arrastre.movido) {
-      arrastre.movido = true;
-      delete tPulsado.sw;
-      colaPines.splice(0, colaPines.length, ...colaPines.filter((c) => c.pin !== PIN.sw));
-      encolarPin(simMs, PIN.sw, 1);
-      marcarVisual('sw', false);
+    if (estadoPomo === 'DUDANDO') {
+      estadoPomo = 'GIRANDO';
+      clearTimeout(temporizador);
     }
-    girar(Math.sign(d));
-    arrastre.ang += Math.sign(d) * 20;
+    if (estadoPomo === 'GIRANDO') {
+      girar(Math.sign(d));
+      angPomo += Math.sign(d) * 20;
+    }
   }
 });
-encoder.addEventListener('pointerup', () => { if (arrastre && !arrastre.movido) soltar('sw'); arrastre = null; });
+
+function terminarPomo() {
+  if (estadoPomo === 'DUDANDO') {
+    clearTimeout(temporizador);
+    pulsar('sw');
+    soltar('sw');
+  }
+  if (estadoPomo === 'MANTENIENDO') soltar('sw');
+  estadoPomo = 'REPOSO';
+}
+
+encoder.addEventListener('pointerup', terminarPomo);
+encoder.addEventListener('pointercancel', terminarPomo);
 
 function anguloRaton(e) {
   const r = encoder.getBoundingClientRect();
   return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) * 180 / Math.PI;
 }
-
-// ---------- Portfolio ----------
 
 function abrirPanelProyecto(i) {
   console.log('Abrir fotos del proyecto', i);
