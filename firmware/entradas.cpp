@@ -61,6 +61,10 @@ static void tecla(Accion a) {
       if (a == A_PLAY) abrirMenu();
       else contactoGiro(a == A_NEXT ? 1 : -1);
       return;
+    case M_SOBREMI:
+      if (a == A_PLAY) return;
+      else sobremiGiro(a == A_NEXT ? 1 : -1);
+      return;
     case M_MENU:
       if (a == A_PLAY) abrirModo(MODOS_MENU[st.menuSel]);
       else moverMenu(a == A_NEXT ? 1 : -1);
@@ -78,6 +82,7 @@ static void tecla(Accion a) {
 static void encoderCorto() {
   switch (st.modo) {
     case M_CONTACTO:  abrirMenu(); return;
+    case M_SOBREMI:   abrirMenu(); return;
     case M_MENU:      abrirModo(MODOS_MENU[st.menuSel]); return;
     case M_JUEGOS:    juegosCorto(); return;
     case M_PROYECTOS: proyectosPulsar(); return;
@@ -87,6 +92,7 @@ static void encoderCorto() {
 static void encoderLargo() {
   switch (st.modo) {
     case M_CONTACTO:  abrirMenu(); return;
+    case M_SOBREMI:   abrirMenu(); return;
     case M_MENU:      abrirModo(M_CONTACTO); return;
     case M_JUEGOS:    if (!juegosLargo()) abrirMenu(); return;
     case M_PROYECTOS: if (!proyectosAtras()) abrirMenu(); return;
@@ -96,6 +102,7 @@ static void encoderLargo() {
 static void encoderGiro(int pasos) {
   switch (st.modo) {
     case M_CONTACTO:  contactoGiro(pasos); return;
+    case M_SOBREMI:   sobremiGiro(pasos); return;
     case M_MENU:      moverMenu(pasos); return;
     case M_JUEGOS:    juegosGiro(pasos); return;
     case M_PROYECTOS: proyectosGiro(pasos); return;

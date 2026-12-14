@@ -70,6 +70,10 @@ void iconoMenu(Modo m, int x, int y) {
       u8g2.drawLine(x, y + 3, x + 6, y + 8);
       u8g2.drawLine(x + 12, y + 3, x + 6, y + 8);
       break;
+    case M_SOBREMI:   // persona
+      u8g2.drawCircle(x + 5, y + 3, 2, U8G2_DRAW_ALL);
+      u8g2.drawRFrame(x + 1, y + 7, 10, 4, 2);
+      break;
     case M_JUEGOS:    // mando de juegos
       u8g2.drawRFrame(x, y + 3, 13, 8, 3);
       u8g2.drawHLine(x + 2, y + 7, 3); u8g2.drawVLine(x + 3, y + 6, 3);

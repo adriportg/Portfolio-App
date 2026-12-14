@@ -12,6 +12,8 @@ static uint8_t frente[H][W];
 static uint8_t dorso[H][W];
 static bool caras_listas = false;
 
+static const float D = 170; // distancia a la tarjeta
+
 static bool dentroTarjeta(int lx, int ly) {
   if (lx < 0 || ly < 0 || lx >= W || ly >= H) return false;   // fuera del rectángulo
   int cx = constrain(lx, R, W - 1 - R);
@@ -81,7 +83,7 @@ static void textoDorso(int x, int y) {
   };
   u8g2.drawXBMP(x + 5, y + 20, 12, 12, logo_linkedin);
 
-  u8g2.setFont(u8g2_font_squeezed_r6_tr);
+  u8g2.setFont(u8g2_font_squeezed_r7_tr);
   u8g2.drawUTF8(x + 20, y + 30, "adrianpulidoortega");
 
   // Icono correo electronico 12x12 px
@@ -101,7 +103,7 @@ static void textoDorso(int x, int y) {
   };
   u8g2.drawXBMP(x + 5, y + 35, 12, 12, logo_mail);
 
-  u8g2.setFont(u8g2_font_squeezed_r6_tr);
+  u8g2.setFont(u8g2_font_squeezed_r7_tr);
 
   u8g2.drawUTF8(x + 20, y + 41, "adrianpulido.ortega");
   u8g2.drawUTF8(x + 20, y + 48, "@gmail.com");
@@ -123,7 +125,7 @@ static void textoDorso(int x, int y) {
   };
   u8g2.drawXBMP(x + 5, y + 48, 12, 12, logo_github);
 
-  u8g2.setFont(u8g2_font_squeezed_r6_tr);
+  u8g2.setFont(u8g2_font_squeezed_r7_tr);
   u8g2.drawUTF8(x + 20, y + 58, "adriportg");
 }
 
@@ -193,13 +195,30 @@ void pantallaContacto(const Estado& e, uint32_t ahora) {
     ang += p * PI;
   }
   float c = cosf(ang);
+  float s = sinf(ang);
   bool deFrente = (c >= 0);
   uint8_t (*cara)[W] = deFrente ? frente : dorso;   // qué array leer
 
-  for (int u = 0; u < W; u++) {
-    int sx = (int)lroundf(64 + (u - W / 2) * c);
-    int col = deFrente ? u : W - 1 - u;              // el dorso, espejado
-    for (int v = 0; v < H; v++)
-      if (cara[v][col]) u8g2.drawPixel(sx, 31 + v);
+  for (int sx = 0; sx < 128; sx++) {
+    float k = sx - 64;
+    float den = D*c - k*s;
+
+    if (fabsf(den) < 0.001) continue;
+    float x = k * D / den;
+
+    if (x < -W / 2 || x >= W / 2) continue;
+    float z = x * s; //profundidad del punto
+    float esc = D / (D + z); //escala, >1 cerca / <1 lejos
+
+    float h = (H / 2) * esc;
+    int u = (int)(x + W / 2);
+    int col = deFrente ? u : W - 1 - u; //dorso en espejo
+
+    for (int sy = (int)(64 - h); sy <= (int)(64 + h); sy++) {
+      int v = (int)((sy - 64) / h * (H / 2) + H / 2); // fila de la tarjeta
+      if (v >= 0 && v < H && cara[v][col]) u8g2.drawPixel(sx, sy);
+    }
   }
 }
+
+

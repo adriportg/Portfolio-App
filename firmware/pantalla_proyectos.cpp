@@ -3,54 +3,93 @@
 #include "pantallas.h"
 #include "dibujo.h"
 #include "estado.h"
+#include <math.h>
+#include <stdio.h>
+#include "fotos.h"
 
 struct Proyecto {
   const char* nombre;
   const char* categoria;
   const char* resumen;
+  const uint8_t* const* fotos;
+  int nFotos;
 };
 
 static const Proyecto PROYECTOS[] = {
-  { "Mando holograma", "Electrónica",
-    "Mando multimedia USB con ESP32-S2 y OLED reflejada en metacrilato a 45º. Teclado HID, menús, juegos y programa de PC en Python." },
-  { "Ambilight", "Electrónica",
-    "Iluminación reactiva para el monitor con ESP32: los LED copian los colores de los bordes de la pantalla." },
-  { "Espresso por peso", "Automatización",
-    "Automatización de una cafetera HiBREW H10A: el café se corta solo al llegar al peso objetivo." },
-  { "Sim racing", "Periféricos",
-    "Montaje del puesto de conducción y periféricos caseros a medida." },
+  { "SmartShoppingList", "TFG",
+    "Comparador que busca la cesta de la compra más barata según dónde vives. Recoge precios de varios supermercados con web scraping, ordena sus catálogos con modelos de "
+    "lenguaje pequeños y calcula la mejor combinación con OR-Tools. Backend en Python con FastAPI, front en Vue 3 y todo en Docker. Fue calificado con un 10. Para mayor "
+    "detalle, puede consultarse la memoria del proyecto en mi perfil de LinkedIn.",
+    FOTOS_PROYTFG, N_FOTOS_PROYTFG },
+  { "Mando holograma", "Proyectos maker",
+    "Este proyecto consiste en un controlador multimedia USB, fue construido con ESP32-S2 y una pantalla OLED la cual refleja la imagen en un metacrilato, creando el efecto "
+    "holográfico (Pepper's Ghost). El mando cuenta con diferentes menús aparte del control multimedia, como reloj, calendario, avisos de Windows y algunos juegos. Todas estas "
+    "funciones son controladas mediante tres switches mecánicos y un encoder. Este mando es en el que me he inspirado para realizar este portfolio web.",
+    nullptr, 0 },
+  { "Portfolio web", "Programación",
+    "Este proyecto consiste en un portfolio web personal, construido con HTML, CSS y JavaScript. El objetivo era crear una presentación profesional de mis proyectos y habilidades. "
+    "El dispositivo que simula es un hardware que construí como un proyecto maker. Parte del código de este proyecto está reutilizado del firmware del mando holográfico real el "
+    "cual está compilado a WebAssembly.",
+    nullptr, 0 },
+  { "Vault de memoria IA", "Programación",
+    "Un único vault de Obsidian en Markdown que funciona como memoria compartida para todas mis IAs. Se organiza con el método PARA y unas carpetas operativas (Entrada, "
+    "Diario, Recuerdos y Agentes), y un archivo común de instrucciones fija las reglas de cada agente. Los agentes de Claude trabajan por proyecto y dejan un resumen de "
+    "cada sesión. Cada mañana, un script de Python con un modelo local de Ollama redacta el log del día anterior y el planning del día. Todo sincronizado con GitHub.",
+    FOTOS_PROYVAULT, N_FOTOS_PROYVAULT },
+  { "Otros proyectos", "Proyectos maker",
+    "- Simulador de conducción: montaje de un volante y pedales de simracing a partir de un diseño abierto de DAZ projects (https://dazprojects.com). Aunque no es un diseño propio "
+    "de hardware ni de software, me sirvió para aprender y mejorar mis habilidades de montaje, soldadura y configuración, además de conocer mejor el proceso de diseño y fabricación "
+    "de productos electrónicos.",
+    nullptr, 0 },
 };
 const int N_PROYECTOS = sizeof(PROYECTOS) / sizeof(PROYECTOS[0]);
 
-// La versión web la sustituye para abrir el panel de fotos
-__attribute__((weak)) void avisarProyectoAbierto(int) {}
+static const int FOTO_ANCHO = 128;
+static const int FOTO_ALTO  = 56;
+
+static const int ALTO_LINEA_FICHA = 9;
+static int totalLineasFicha = 0;
 
 void proyectosGiro(int pasos) {
   portENTER_CRITICAL(&stMux);
-  if (!st.proyAbierto)
+  if (!st.proyAbierto) {
     st.proySel = ((st.proySel + pasos) % N_PROYECTOS + N_PROYECTOS) % N_PROYECTOS;
+  } else {
+    const int Y0_CONT = 25;
+    const int Y1_CONT = 118;
+    const int lineasVisibles = (Y1_CONT - Y0_CONT) / ALTO_LINEA_FICHA;
+    int maxScroll = max(0, totalLineasFicha - lineasVisibles);
+    st.proyScroll = constrain(st.proyScroll + pasos, 0, maxScroll);
+  }
   portEXIT_CRITICAL(&stMux);
 }
 
 void proyectosPulsar() {
+  portENTER_CRITICAL(&stMux);
   if (!st.proyAbierto) {
-    portENTER_CRITICAL(&stMux);
     st.proyAbierto = true;
-    portEXIT_CRITICAL(&stMux);
+    st.proyScroll = 0;
+    st.proyFoto = 0;
   } else {
-    avisarProyectoAbierto(st.proySel);
+    int total = PROYECTOS[st.proySel].nFotos;
+    if (total > 0) {
+      st.proyFoto = (st.proyFoto + 1) % total;
+      st.proyScroll = 0;
+    }
   }
+  portEXIT_CRITICAL(&stMux);
 }
 
 bool proyectosAtras() {
   if (!st.proyAbierto) return false;
   portENTER_CRITICAL(&stMux);
   st.proyAbierto = false;
+  st.proyScroll = 0;
+  st.proyFoto = 0;
   portEXIT_CRITICAL(&stMux);
   return true;
 }
 
-// centrado() y lineaPunteada() desplazadas ox píxeles, para la transición
 static void centradoX(int ox, int y, const char* txt) {
   u8g2.drawUTF8(ox + (128 - u8g2.getUTF8Width(txt)) / 2, y, txt);
 }
@@ -98,16 +137,55 @@ static void dibujarFicha(const Estado& e, int ox, uint32_t ahora) {
 
   u8g2.setFont(u8g2_font_4x6_tf);
   u8g2.drawUTF8(ox + 2, 7, p.categoria);
+
+  if (p.fotos && p.nFotos > 0) {
+    int idxFoto = ((e.proyFoto % p.nFotos) + p.nFotos) % p.nFotos;
+    char contador[12];
+    snprintf(contador, sizeof(contador), "%d/%d", idxFoto + 1, p.nFotos);
+    int wCont = u8g2.getUTF8Width(contador);
+    u8g2.drawUTF8(ox + 126 - wCont, 7, contador);
+  }
+
+  // Título y línea punteada
   u8g2.setFont(u8g2_font_helvB10_tf);
-  if (ox == 0) marquesina(0, 22, 128, 11, p.nombre, ahora);
-  else u8g2.drawUTF8(ox + 2, 22, p.nombre);
-  punteadaX(ox, 27);
+  if (ox == 0) marquesina(0, 20, 128, 11, p.nombre, ahora);
+  else u8g2.drawUTF8(ox + 2, 20, p.nombre);
+  punteadaX(ox, 23);
+
+  // Scroll suave compartido por foto + texto
+  static float scrollSuave = 0.0f;
+  float objetivo = (float)e.proyScroll;
+  if (fabsf(objetivo - scrollSuave) > 12.0f) scrollSuave = objetivo;
+  scrollSuave += (objetivo - scrollSuave) * 0.35f;
+  int despY = (int)(scrollSuave * ALTO_LINEA_FICHA);
+
+  const int Y0_CONT = 25;
+  const int Y1_CONT = 118;
+
+  u8g2.setClipWindow(0, Y0_CONT, 128, Y1_CONT);
+
+  int yFoto = Y0_CONT - despY;
+  int yTextoBase = Y0_CONT + 7 - despY;
+  int lineasFoto = 0;
+
+  if (p.fotos && p.nFotos > 0) {
+    int idxFoto = ((e.proyFoto % p.nFotos) + p.nFotos) % p.nFotos;
+    u8g2.drawXBMP(ox, yFoto, FOTO_ANCHO, FOTO_ALTO, p.fotos[idxFoto]);
+    yTextoBase = yFoto + FOTO_ALTO + 4 + 7;
+    lineasFoto = (FOTO_ALTO + 4 + ALTO_LINEA_FICHA - 1) / ALTO_LINEA_FICHA;
+  }
 
   u8g2.setFont(u8g2_font_5x8_tf);
-  textoAjustado(ox + 3, 39, 122, 9, 8, p.resumen);
+  int usadas = textoAjustado(ox + 3, yTextoBase, 122, ALTO_LINEA_FICHA, 30, p.resumen);
+
+  u8g2.setMaxClipWindow();
+
+  if (ox == 0) {
+    totalLineasFicha = lineasFoto + usadas;
+  }
 
   u8g2.setFont(u8g2_font_4x6_tf);
-  centradoX(ox, 126, "pulsa: fotos   mantén: volver");
+  centradoX(ox, 126, "gira: texto  pulsa: foto");
 }
 
 void pantallaProyectos(const Estado& e, uint32_t ahora) {

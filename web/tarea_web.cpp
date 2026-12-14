@@ -23,6 +23,7 @@ EXPORT("web_fotograma") void web_fotograma() {
   u8g2.setDrawColor(1);
   switch (e.modo) {
     case M_CONTACTO:  pantallaContacto(e, ahora); break;
+    case M_SOBREMI:   pantallaSobreMi(e, ahora); break;
     case M_MENU:      pantallaMenu(e); break;
     case M_JUEGOS:    pantallaJuegos(ahora); break;
     case M_PROYECTOS: pantallaProyectos(e, ahora); break;

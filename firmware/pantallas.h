@@ -4,10 +4,12 @@
 #include "estado.h"
 
 void pantallaContacto(const Estado& e, uint32_t ahora);
+void pantallaSobreMi(const Estado& e, uint32_t ahora);
 void pantallaMenu(const Estado& e);
 void pantallaProyectos(const Estado& e, uint32_t ahora);
 
 void contactoGiro(int pasos);
+void sobremiGiro(int pasos);
 
 void proyectosGiro(int pasos);
 void proyectosPulsar();

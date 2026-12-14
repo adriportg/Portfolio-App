@@ -1,8 +1,8 @@
 // estado.cpp - Menú principal y cambios de pantalla.
 #include "estado.h"
 
-const char* const NOMBRES_MENU[] = { "Contacto", "Juegos", "Proyectos" };
-const Modo MODOS_MENU[]          = { M_CONTACTO, M_JUEGOS, M_PROYECTOS };
+const char* const NOMBRES_MENU[] = { "Contacto", "Sobre mí", "Proyectos", "Juegos" };
+const Modo MODOS_MENU[]          = { M_CONTACTO, M_SOBREMI, M_PROYECTOS, M_JUEGOS };
 const int N_MENU = sizeof(MODOS_MENU) / sizeof(MODOS_MENU[0]);
 
 Estado st;
