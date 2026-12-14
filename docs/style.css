@@ -33,6 +33,12 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
+
+  /* Evitar selección de texto y resaltado en dispositivos táctiles */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .metacrilato {

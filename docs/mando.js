@@ -238,6 +238,7 @@ function terminarPomo() {
 
 encoder.addEventListener('pointerup', terminarPomo);
 encoder.addEventListener('pointercancel', terminarPomo);
+encoder.addEventListener('contextmenu', (e) => e.preventDefault()); // evitar menú contextual al mantener pulsado el pomo
 
 function anguloRaton(e) {
   const r = encoder.getBoundingClientRect();
