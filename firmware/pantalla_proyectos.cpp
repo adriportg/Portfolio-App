@@ -25,7 +25,7 @@ static const Proyecto PROYECTOS[] = {
     "Este proyecto consiste en un controlador multimedia USB, fue construido con ESP32-S2 y una pantalla OLED la cual refleja la imagen en un metacrilato, creando el efecto "
     "holográfico (Pepper's Ghost). El mando cuenta con diferentes menús aparte del control multimedia, como reloj, calendario, avisos de Windows y algunos juegos. Todas estas "
     "funciones son controladas mediante tres switches mecánicos y un encoder. Este mando es en el que me he inspirado para realizar este portfolio web.",
-    nullptr, 0 },
+    FOTOS_MANDO, N_FOTOS_MANDO },
   { "Portfolio web", "Programación",
     "Este proyecto consiste en un portfolio web personal, construido con HTML, CSS y JavaScript. El objetivo era crear una presentación profesional de mis proyectos y habilidades. "
     "El dispositivo que simula es un hardware que construí como un proyecto maker. Parte del código de este proyecto está reutilizado del firmware del mando holográfico real el "
@@ -185,7 +185,7 @@ static void dibujarFicha(const Estado& e, int ox, uint32_t ahora) {
   }
 
   u8g2.setFont(u8g2_font_4x6_tf);
-  centradoX(ox, 126, "gira: texto  pulsa: foto");
+    centradoX(ox, 126, (p.fotos && p.nFotos > 0) ? "gira: scroll  pulsa: foto" : "gira: scroll");
 }
 
 void pantallaProyectos(const Estado& e, uint32_t ahora) {
