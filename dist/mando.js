@@ -78,17 +78,44 @@ function bucle(ahora) {
 function pintarOled() {
   const buf = new Uint8Array(memoria.buffer, wasm.web_pantalla(), 2048);
   const px = imagen.data;
-  for (let fila = 0; fila < 16; fila++) {
+  const ahora = performance.now();
+
+  // Franja de refresco
+  const PERIODO = 4000;       // ms que tarda en bajar
+  const ANCHO_FRANJA = 12;
+  const FUERZA = 0.4;         // intensidad con la que brilla el barrido (0..1)
+  const BAILE = 0.5;          // píxeles que se desplaza para efecto jitter
+  const BRILLO_VECINOS = 120; // opacidad máxima de la luz que se escapa (0..255)
+  const franjaY = (ahora % PERIODO) / PERIODO * (128 + 2 * ANCHO_FRANJA) - ANCHO_FRANJA;
+
+  const encendido = (x, y) => {
+    if (x < 0 || x > 127 || y < 0 || y > 127) return false;
+    return (buf[(y >> 3) * 128 + (127 - x)] >> (y & 7)) & 1;
+  };
+
+  for (let y = 0; y < 128; y++) {
+    const cerca = Math.max(0, 1 - Math.abs(y - franjaY) / ANCHO_FRANJA);
+    const desp = Math.round(Math.sin(y * 0.9 + ahora / 60) * BAILE * cerca); //temblor de la fila
+
     for (let x = 0; x < 128; x++) {
-      const byte = buf[fila * 128 + x];
-      for (let bit = 0; bit < 8; bit++) {
-        const encendido = (byte >> bit) & 1;
-        const y = fila * 8 + bit;
-        const i = (y * 128 + (127 - x)) * 4;
-        px[i] = encendido ? COLOR[0] : 0;
-        px[i + 1] = encendido ? COLOR[1] : 0;
-        px[i + 2] = encendido ? COLOR[2] : 0;
+      const xs = x - desp;
+      const on = encendido(xs, y);
+      const vecino = !on && cerca > 0 &&
+        (encendido(xs - 1, y) || encendido(xs + 1, y) || encendido(xs, y - 1) || encendido(xs, y + 1));
+
+      const i = (y * 128 + x) * 4;
+      if (on) {
+        const extra = cerca * FUERZA;
+        px[i]     = COLOR[0] + (255 - COLOR[0]) * extra;
+        px[i + 1] = COLOR[1] + (255 - COLOR[1]) * extra;
+        px[i + 2] = COLOR[2] + (255 - COLOR[2]) * extra;
         px[i + 3] = 255;
+      } else if (vecino) {
+        px[i] = COLOR[0]; px[i + 1] = COLOR[1]; px[i + 2] = COLOR[2];
+        px[i + 3] = BRILLO_VECINOS * cerca;
+      } else {
+        px[i] = px[i + 1] = px[i + 2] = 0;
+        px[i + 3] = 0; //si no hay pixel encendido ni vecino, transparente para que se vea el fondo
       }
     }
   }
