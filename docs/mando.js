@@ -169,6 +169,7 @@ function marcarVisual(nombre, on) {
 const TECLAS = { '1': 'prev', '2': 'play', '3': 'next', 'Enter': 'sw', ' ': 'sw' };
 addEventListener('keydown', (e) => {
   if (e.repeat) return;
+  quitarInvitacion();
   if (TECLAS[e.key]) { pulsar(TECLAS[e.key]); e.preventDefault(); }
   if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { girar(+1); e.preventDefault(); }
   if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { girar(-1); e.preventDefault(); }
@@ -179,6 +180,7 @@ addEventListener('keyup', (e) => { if (TECLAS[e.key]) soltar(TECLAS[e.key]); });
 let acumRueda = 0;
 addEventListener('wheel', (e) => {
   e.preventDefault();
+  quitarInvitacion();
   acumRueda += e.deltaY;
   while (acumRueda >= 60) { girar(+1); acumRueda -= 60; }
   while (acumRueda <= -60) { girar(-1); acumRueda += 60; }
@@ -198,7 +200,13 @@ let angPomo = 0;
 let temporizador = null;
 
 // Estado DUDANDO para que girar no cuente como pulsación
+// Quita el brillo del pomo en cuanto el visitante lo usa
+function quitarInvitacion() {
+  document.getElementById('pomo').classList.remove('invita');
+}
+
 encoder.addEventListener('pointerdown', (e) => {
+  quitarInvitacion();
   encoder.setPointerCapture(e.pointerId);
   estadoPomo = 'DUDANDO';
   angPomo = anguloRaton(e);
