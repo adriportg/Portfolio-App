@@ -59,7 +59,7 @@ new GLTFLoader().load('modelo/mando.glb', (gltf) => {
   const fovH = 2 * Math.atan(Math.tan(fovV / 2) * camara.aspect);
   const fovEfectivo = Math.min(fovV, fovH);
   const distancia = radio / Math.sin(fovEfectivo / 2);
-  const factor = camara.aspect < 1 ? 0.9 : 1.15;
+  const factor = camara.aspect < 1 ? 0.94 : 1.15;
   camara.position
     .copy(objetivo)
     .add(new THREE.Vector3(-0.1, 0.1, 0.16).normalize().multiplyScalar(distancia * factor));
@@ -163,6 +163,8 @@ let anguloAcumulado = 0;
 let punteroEncoder = null;
 let encoderHundido = false;
 let timerEncoder = null;
+let timerMantenerEncoder = null;
+let manteniendoEncoder = false;
 
 const HUNDIR = new THREE.Vector3(0, -0.707, -0.707).multiplyScalar(0.002);
 const HUNDIR_ENCODER = new THREE.Vector3(-0.002, 0, 0);
@@ -208,6 +210,19 @@ function animarClicEncoder() {
   }, 120);
 }
 
+function liberarMantenidoEncoder() {
+  clearTimeout(timerMantenerEncoder);
+  timerMantenerEncoder = null;
+  if (!manteniendoEncoder) return;
+
+  manteniendoEncoder = false;
+  if (bisagra && encoderHundido) {
+    bisagra.position.sub(HUNDIR_ENCODER);
+    encoderHundido = false;
+  }
+  if (typeof soltar === 'function') soltar('sw');
+}
+
 function liberarTecla(e) {
   if (punteroCapturado !== null && e && e.pointerId === punteroCapturado) {
     if (lienzo.hasPointerCapture(e.pointerId)) {
@@ -229,7 +244,11 @@ function soltarEncoder(e) {
   if (!girandoEncoder) return;
   if (e && e.pointerId !== punteroEncoder) return;
 
-  if (!movidoEncoder && e && e.type === 'pointerup') {
+  if (manteniendoEncoder) {
+    liberarMantenidoEncoder();
+  } else if (!movidoEncoder && e && e.type === 'pointerup') {
+    clearTimeout(timerMantenerEncoder);
+    timerMantenerEncoder = null;
     animarClicEncoder();
   }
 
@@ -258,6 +277,18 @@ lienzo.addEventListener('pointerdown', (e) => {
       punteroEncoder = e.pointerId;
       lienzo.setPointerCapture(e.pointerId);
       e.stopPropagation();
+
+      clearTimeout(timerMantenerEncoder);
+      manteniendoEncoder = false;
+      timerMantenerEncoder = setTimeout(() => {
+        if (!girandoEncoder || movidoEncoder || !bisagra) return;
+        manteniendoEncoder = true;
+        if (!encoderHundido) {
+          bisagra.position.add(HUNDIR_ENCODER);
+          encoderHundido = true;
+        }
+        if (typeof pulsar === 'function') pulsar('sw');
+      }, 300);
     }
     return;
   }
@@ -277,7 +308,10 @@ lienzo.addEventListener('pointerdown', (e) => {
 lienzo.addEventListener('pointermove', (e) => {
   if (!girandoEncoder || e.pointerId !== punteroEncoder || !bisagra) return;
 
-  if (Math.abs(e.clientY - inicioY) > 4) movidoEncoder = true;
+  if (Math.abs(e.clientY - inicioY) > 4) {
+    movidoEncoder = true;
+    liberarMantenidoEncoder();
+  }
 
   const dy = e.clientY - ultimoY;
   ultimoY = e.clientY;
@@ -305,6 +339,11 @@ lienzo.addEventListener('pointercancel', (e) => {
   liberarTecla(e);
   soltarEncoder(e);
 });
+lienzo.addEventListener('contextmenu', (e) => {
+  if (girandoEncoder || piezaBajo(e) === 'encoder' || piezaBajo(e) === 'marca') {
+    e.preventDefault();
+  }
+}); // evitar menú contextual al mantener pulsado el pomo
 
 // El canvas mide lo que diga el css
 function ajustar() {
