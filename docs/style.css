@@ -8,6 +8,15 @@
 
 * { box-sizing: border-box; }
 
+html,
+body,
+.escena,
+#escena {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 body {
   margin: 0;
   min-height: 100vh;
@@ -21,6 +30,7 @@ body {
 }
 
 .escena {
+  width: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -148,9 +158,11 @@ body {
 
 #escena {
   width: 100%;
+  max-width: 100%;
   height: min(58vh, 540px);
   display: block;
   touch-action: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .brillo {
