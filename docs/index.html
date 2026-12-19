@@ -23,12 +23,13 @@
 <body>
 
   <main class="escena">
-    <div class="mando">
+    <canvas id="escena"></canvas>
+    <canvas id="oled" class="oled-fuera" width="128" height="128"></canvas>
+
+    <div class="mando" hidden>
 
       <div class="metacrilato">
-        <div class="pantalla">
-          <canvas id="oled" width="128" height="128"></canvas>
-        </div>
+        <div class="pantalla"></div>
         <div class="brillo"></div>
       </div>
 
@@ -45,7 +46,7 @@
           </button>
         </div>
         <div class="encoder" id="encoder" title="Gira: rueda o ← →  ·  Pulsa: clic o Enter (mantén para pulsación larga)">
-          <div class="pomo invita" id="pomo"></div>
+          <div class="pomo" id="pomo"></div>
         </div>
         <div class="led" id="led"></div>
       </div>
@@ -53,28 +54,9 @@
     </div>
 
     <p class="ayuda">
-      <span class="solo-raton">
-        <b>Gira el pomo</b> con la rueda del ratón o ← →. <b>Haz clic en el pomo</b> para entrar
-        y <b>mantenlo pulsado</b> para volver. Las teclas <b>1 2 3</b> son los botones.
-      </span>
-      <span class="solo-tactil">
-        <b>Arrastra el pomo en círculo</b> para moverte. <b>Tócalo</b> para entrar
-        y <b>mantén el dedo</b> para volver.
-      </span>
+      <b>Rueda / ← →</b> girar · <b>Clic en el pomo / Enter</b> pulsar · <b>Mantener</b> volver atrás ·
+      <b>1 2 3</b> teclas
     </p>
-
-    <details class="que-es">
-      <summary>¿Qué es esto?</summary>
-      <p>
-        Es una réplica de un mando que diseñé y construí: un ESP32 con una pantalla OLED que se
-        refleja en un metacrilato a 45°, y así parece que la imagen flota.
-      </p>
-      <p>
-        Lo que ves no es una imitación: es el mismo código C++ del mando, compilado a WebAssembly
-        y ejecutándose en tu navegador. Desde el menú puedes ver mis proyectos, saber más sobre mí
-        o jugar.
-      </p>
-    </details>
 
     <nav class="enlaces">
       <a class="lampara" href="mailto:adrianpulido.ortega@gmail.com"  target="_blank" rel="noopener">
@@ -98,7 +80,17 @@
     </nav>
   </main>
 
+  <script type="importmap">
+  { 
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    } 
+  }
+  </script>
+
   <script src="iconos.js"></script>
   <script src="mando.js"></script>
+  <script type="module" src="escena.js"></script>
 </body>
 </html>
