@@ -60,9 +60,10 @@ new GLTFLoader().load('modelo/mando.glb', (gltf) => {
   const fovEfectivo = Math.min(fovV, fovH);
   const distancia = radio / Math.sin(fovEfectivo / 2);
   const factor = camara.aspect < 1 ? 0.94 : 1.15;
+  // Dirección (0.1, 0.1, 0.16): X positiva = se ve el lado derecho, con el encoder
   camara.position
     .copy(objetivo)
-    .add(new THREE.Vector3(-0.1, 0.1, 0.16).normalize().multiplyScalar(distancia * factor));
+    .add(new THREE.Vector3(0.1, 0.1, 0.16).normalize().multiplyScalar(distancia * factor));
 
   const oled = document.getElementById('oled');
   textura = new THREE.CanvasTexture(oled);

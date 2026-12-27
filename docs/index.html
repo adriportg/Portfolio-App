@@ -54,9 +54,29 @@
     </div>
 
     <p class="ayuda">
-      <b>Rueda / ← →</b> girar · <b>Clic en el pomo / Enter</b> pulsar · <b>Mantener</b> volver atrás ·
-      <b>1 2 3</b> teclas
+      <span class="solo-raton">
+        <b>Gira el pomo</b> con la rueda del ratón, con ← → o arrastrándolo arriba y abajo.
+        <b>Haz clic en el pomo</b> para entrar y <b>mantenlo pulsado</b> para volver.
+        Las teclas <b>1 2 3</b> son los botones. Arrastra fuera del mando para girarlo.
+      </span>
+      <span class="solo-tactil">
+        <b>Desliza el pomo</b> arriba o abajo para moverte. <b>Tócalo</b> para entrar
+        y <b>mantén el dedo</b> para volver. Desliza fuera del mando para girarlo.
+      </span>
     </p>
+
+    <details class="que-es">
+      <summary>¿Qué es esto?</summary>
+      <p>
+        Es una réplica de un mando que diseñé y construí: un ESP32 con una pantalla OLED cuya
+        imagen se refleja en un cristal, y así parece que flota.
+      </p>
+      <p>
+        Lo que ves no es una imitación: es el mismo código C++ del mando, compilado a WebAssembly
+        y ejecutándose en tu navegador. Desde el menú puedes ver mis proyectos, saber más sobre mí
+        o jugar.
+      </p>
+    </details>
 
     <nav class="enlaces">
       <a class="lampara" href="mailto:adrianpulido.ortega@gmail.com"  target="_blank" rel="noopener">
